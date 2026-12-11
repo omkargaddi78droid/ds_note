@@ -272,6 +272,285 @@ public:
 ```
 
 ---
+
+# Count of Interesting Subarrays
+
+## Problem
+Given a 0-indexed integer array `nums`, an integer `modulo`, and an integer `k`, find the number of subarrays that are "interesting". A subarray is interesting if the count of elements `nums[i]` within it satisfying `nums[i] % modulo == k` is itself congruent to `k` modulo `modulo` (`cnt % modulo == k`).
+
+
+## ExampleA
+Input: nums = [3,2,4], modulo = 2, k = 1
+Output: 3
+explaination: The elements satisfying nums[i] % 2 == 1 is just 3 (at index 0). The subarrays with cnt % 2 == 1 are [3], [3,2], and [3,2,4], each having cnt = 1.
+
+## Constraints
+- `1 <= nums.length <= 10^5`
+- `1 <= nums[i] <= 10^9`
+- `1 <= modulo <= 10^9`
+- `0 <= k < modulo`
+
+## Approach
+Convert the problem into a prefix sum + hash map pattern by treating each valid element (`nums[i] % modulo == k`) as `1` and all other elements as `0`. Let `prefix` be the running count of valid elements modulo `modulo`. A subarray `(l, r]` is valid if `(prefix[r] - prefix[l]) % modulo == k`, which rearranges to `prefix[l] == (prefix[r] - k + modulo) % modulo`. As we iterate through the array, we maintain the frequency of each `prefix` value seen so far in an `unordered_map` and add the frequency of the target remainder at each step.
+
+**Time:** O(N) | **Space:** O(min(N, modulo))
+
+## Code
+```cpp
+class Solution {
+public:
+    long long countInterestingSubarrays(vector<int>& nums, int modulo, int k) {
+        unordered_map<int, int> freq;
+        freq[0] = 1; // Base case: empty prefix has a count of 0
+        
+        long long ans = 0;
+        int prefix = 0;
+        
+        for (int x : nums) {
+            // Increment running count if current element satisfies the condition
+            if (x % modulo == k) {
+                prefix = (prefix + 1) % modulo;
+            }
+            
+            // Find the required previous prefix remainder
+            int target = (prefix - k + modulo) % modulo;
+            if (freq.count(target)) {
+                ans += freq[target];
+            }
+            
+            // Record the current prefix remainder in the map
+            freq[prefix]++;
+        }
+        
+        return ans;
+    }
+};
+```
+
+---
+
+#  Construct Product Matrix
+
+Given a 0-indexed 2D integer matrix `grid` of size `n * m`, return a 2D product matrix `p` of the same size where each element `p[i][j]` is equal to the product of all elements in `grid` except `grid[i][j]`, modulo `12345`.
+
+Input: grid = [[1,2],[3,4]]
+Output: [[24,12],[8,6]]
+explaination: p[0][0] = 2 * 3 * 4 = 24, p[0][1] = 1 * 3 * 4 = 12, p[1][0] = 1 * 2 * 4 = 8, and p[1][1] = 1 * 2 * 3 = 6. All values taken modulo 12345 remain unchanged.
+
+## Constraints
+- `2 <= n * m <= 10^5`
+
+## Approach
+Since `12345` is not prime (`3 * 5 * 823`), modular division cannot be used directly. Instead, flatten the 2D matrix conceptually into a 1D sequence and apply the prefix and suffix product pattern (similar to "Product of Array Except Self"). In the first pass (bottom-right to top-left), store the running suffix product modulo `12345` directly in the output matrix `p`. In the second pass (top-left to bottom-right), multiply each cell in `p` by the running prefix product modulo `12345` using only a single auxiliary variable.
+
+**Time:** O(N * M) | **Space:** O(1) (excluding the output matrix)
+
+## Code
+```cpp
+class Solution {
+public:
+    vector<vector<int>> constructProductMatrix(vector<vector<int>>& grid) {
+        int n = grid.size();
+        int m = grid[0].size();
+        const int MOD = 12345;
+        
+        vector<vector<int>> p(n, vector<int>(m));
+        
+        // Pass 1: Compute suffix products from bottom-right to top-left
+        long long suffix = 1;
+        for (int i = n - 1; i >= 0; i--) {
+            for (int j = m - 1; j >= 0; j--) {
+                p[i][j] = suffix;
+                suffix = (suffix * grid[i][j]) % MOD;
+            }
+        }
+        
+        // Pass 2: Multiply by prefix products from top-left to bottom-right
+        long long prefix = 1;
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < m; j++) {
+                p[i][j] = (p[i][j] * prefix) % MOD;
+                prefix = (prefix * grid[i][j]) % MOD;
+            }
+        }
+        
+        return p;
+    }
+};
+```
+
+---
+#  Maximum Good Subarray Sum
+
+## Problem
+Given a 0-indexed integer array `nums` of length `n` and a positive integer `k`, a subarray `nums[i..j]` is called "good" if the absolute difference between its first and last element is `k` (i.e., `|nums[i] - nums[j]| == k`). Return the maximum sum among all good subarrays, or `0` if none exist.
+
+
+Input: nums = [1,2,3,4,5,6], k = 1
+Output: 11
+explaination: The absolute difference between the first and last element must be 1. The good subarrays are [1,2], [2,3], [3,4], [4,5], and [5,6]. The maximum sum among them is 5 + 6 = 11 for [5,6].
+
+## Constraints
+- `2 <= nums.length <= 10^5`
+- `-10^9 <= nums[i] <= 10^9`
+- `1 <= k <= 10^9`
+
+## Approach
+Use a running prefix sum combined with a hash map to find the maximum subarray sum in a single pass. For a subarray `[i..j]` ending at index `j`, its sum `prefix[j + 1] - prefix[i]` is maximized when `prefix[i]` (the sum of elements strictly before `nums[i]`) is minimized. Thus, our hash map stores the minimum prefix sum seen immediately before each distinct value `nums[i]`. At each element `nums[j]`, we check if `nums[j] - k` or `nums[j] + k` exists in the map, update the global maximum sum, and then record or minimize the prefix sum prior to `nums[j]`.
+
+**Time:** O(N) | **Space:** O(N)
+
+## Code
+```cpp
+class Solution {
+public:
+    long long maximumSubarraySum(vector<int>& nums, int k) {
+        // Maps element value `x` to the minimum prefix sum seen strictly before `x`
+        unordered_map<int, long long> min_prefix;
+        long long current_sum = 0;
+        long long max_sum = LLONG_MIN;
+        
+        for (int x : nums) {
+            // Check if a valid starting element (x - k) was seen previously
+            if (min_prefix.count(x - k)) {
+                max_sum = max(max_sum, current_sum + x - min_prefix[x - k]);
+            }
+            // Check if a valid starting element (x + k) was seen previously
+            if (min_prefix.count(x + k)) {
+                max_sum = max(max_sum, current_sum + x - min_prefix[x + k]);
+            }
+            
+            // Record the minimum prefix sum prior to the current element x
+            if (!min_prefix.count(x) || current_sum < min_prefix[x]) {
+                min_prefix[x] = current_sum;
+            }
+            
+            // Advance running prefix sum
+            current_sum += x;
+        }
+        
+        return max_sum == LLONG_MIN ? 0 : max_sum;
+    }
+};
+```
+
+---
+
+#  Split Array with Equal Sum
+
+## Problem
+Given an integer array `nums` of length `n`, return `true` if there is a triplet `(i, j, k)` such that `0 < i`, `i + 1 < j`, `j + 1 < k < n - 1` and the sums of the four resulting subarrays `(0, i - 1)`, `(i + 1, j - 1)`, `(j + 1, k - 1)`, and `(k + 1, n - 1)` are all equal.
+
+Input: nums = [1,2,1,2,1,2,1]
+Output: true
+explaination: Choosing i = 1, j = 3, k = 5 splits the array into subarrays (0, 0), (2, 2), (4, 4), and (6, 6), each having a sum of 1.
+
+## Constraints
+- `n == nums.length`
+- `1 <= n <= 2000`
+- `-10^6 <= nums[i] <= 10^6`
+
+## Approach
+Precompute a prefix sum array to evaluate any subarray sum in $O(1)$ time. Instead of iterating over `(i, j, k)` sequentially in $O(N^3)$, fix the middle split index `j` first, which decouples the left choice `i` and the right choice `k` into two independent loops. For a fixed `j`, iterate through all valid `i` on the left; if the first two subarrays `(0, i - 1)` and `(i + 1, j - 1)` have equal sums, insert that sum into an `unordered_set`. Then iterate through all valid `k` on the right; if the last two subarrays `(j + 1, k - 1)` and `(k + 1, n - 1)` are equal and their sum exists in the set, return `true`.
+
+**Time:** O(N^2) | **Space:** O(N)
+
+## Code
+```cpp
+class Solution {
+public:
+    bool splitArray(vector<int>& nums) {
+        int n = nums.size();
+        if (n < 7) return false;
+        
+        // Precompute prefix sums for O(1) range sum queries
+        vector<int> prefix(n);
+        prefix[0] = nums[0];
+        for (int i = 1; i < n; i++) {
+            prefix[i] = prefix[i - 1] + nums[i];
+        }
+        
+        // Fix the middle cut index j
+        for (int j = 3; j < n - 3; j++) {
+            unordered_set<int> seen_sums;
+            
+            // Find valid left cut i and record equal subarray sums
+            for (int i = 1; i < j - 1; i++) {
+                int sum1 = prefix[i - 1];
+                int sum2 = prefix[j - 1] - prefix[i];
+                if (sum1 == sum2) {
+                    seen_sums.insert(sum1);
+                }
+            }
+            
+            // If no valid i was found for this j, skip checking k
+            if (seen_sums.empty()) continue;
+            
+            // Find valid right cut k and check if its equal sum matches a left sum
+            for (int k = j + 2; k < n - 1; k++) {
+                int sum3 = prefix[k - 1] - prefix[j];
+                int sum4 = prefix[n - 1] - prefix[k];
+                if (sum3 == sum4 && seen_sums.count(sum3)) {
+                    return true;
+                }
+            }
+        }
+        
+        return false;
+    }
+};
+```
+
+---
+
+# Maximum Product of First and Last Elements of a Subsequence
+
+## Problem
+Given an integer array `nums` and an integer `m`, return the maximum product of the first and last elements of any subsequence of `nums` having size `m`. Note that if `m == 1`, the first and last elements of the subsequence are the same element.
+
+Input: nums = [1,3,-5,5,6,-4], m = 3
+Output: 20
+explaination: The subsequence [-5, 6, -4] of size 3 has the first element -5 and the last element -4, giving the maximum possible product (-5) * (-4) = 20.
+
+## Constraints
+- `1 <= nums.length <= 10^5`
+- `-10^5 <= nums[i] <= 10^5`
+- `1 <= m <= nums.length`
+
+## Approach
+For any subsequence of size `m`, if we fix the last element at index `i` (where `i >= m - 1`), the first element can be chosen from any index `j` such that `0 <= j <= i - m + 1` (since any `m - 2` elements strictly between `j` and `i` will form a valid subsequence of length `m`). Because elements can be either positive or negative, the maximum product with `nums[i]` will always be achieved by multiplying `nums[i]` with either the minimum or the maximum value in the prefix `nums[0 ... i - m + 1]`. We can iterate `i` from `m - 1` to `n - 1`, maintaining the running minimum and maximum of `nums[i - m + 1]` in $O(1)$ space and updating the global maximum product at each step.
+
+**Time:** O(N) | **Space:** O(1)
+
+## Code
+```cpp
+class Solution {
+public:
+    long long maximumProduct(vector<int>& nums, int m) {
+        long long max_prod = LLONG_MIN;
+        long long min_first = LLONG_MAX;
+        long long max_first = LLONG_MIN;
+        
+        int n = nums.size();
+        for (int i = m - 1; i < n; i++) {
+            // Include the newly eligible first element at index (i - m + 1)
+            long long first_candidate = nums[i - m + 1];
+            min_first = min(min_first, first_candidate);
+            max_first = max(max_first, first_candidate);
+            
+            // Current element acts as the last element of the subsequence
+            long long last_val = nums[i];
+            
+            // Multiply with both extremes to handle negative values properly
+            max_prod = max({max_prod, last_val * min_first, last_val * max_first});
+        }
+        
+        return max_prod;
+    }
+};
+```
+
+---
 # Maximum Product Subarray
 
 ## Problem
@@ -320,6 +599,59 @@ public:
     }
 };
 ```
+
+---
+#  Increment Submatrices by One
+
+## Problem
+Given a positive integer `n` representing an initially all-zero `n x n` matrix `mat`, and a 2D array `queries`. For each query `[row1, col1, row2, col2]`, increment every element in the submatrix with top-left corner `(row1, col1)` and bottom-right corner `(row2, col2)` by `1`. Return the final matrix `mat` after processing all queries.
+
+
+Input: n = 3, queries = [[1,1,2,2],[0,0,1,1]]
+Output: [[1,1,0],[1,2,1],[0,1,1]]
+![[Pasted image 20261113114552.png]]
+explaination: In the first query, we add 1 to the bottom-right 2x2 submatrix. In the second query, we add 1 to the top-left 2x2 submatrix. Cell (1, 1) overlaps in both queries and becomes 2.
+
+## Constraints
+- `1 <= n <= 500`
+- `1 <= queries.length <= 10^4`
+
+## Approach
+Use a 2D Difference Array to apply each submatrix range update in $O(1)$ time instead of iterating over the submatrix elements. For a query `[r1, c1, r2, c2]`, we increment `(r1, c1)` by `1`, decrement `(r1, c2 + 1)` and `(r2 + 1, c1)` by `1` to stop the effect outside the boundaries, and increment `(r2 + 1, c2 + 1)` by `1` to compensate for the double subtraction in the overlapping bottom-right region. After applying all query markers, compute the 2D prefix sum in-place across the matrix to reconstruct the final cell values in a single $O(N^2)$ pass.
+
+**Time:** O(N^2 + Q) | **Space:** O(1) (excluding the output matrix)
+
+## Code
+```cpp
+class Solution {
+public:
+    vector<vector<int>> rangeAddQueries(int n, vector<vector<int>>& queries) {
+        vector<vector<int>> mat(n, vector<int>(n, 0));
+        
+        // Apply 2D difference array updates in O(1) per query
+        for (const auto& q : queries) {
+            int r1 = q[0], c1 = q[1], r2 = q[2], c2 = q[3];
+            
+            mat[r1][c1] += 1;
+            if (c2 + 1 < n) mat[r1][c2 + 1] -= 1;
+            if (r2 + 1 < n) mat[r2 + 1][c1] -= 1;
+            if (r2 + 1 < n && c2 + 1 < n) mat[r2 + 1][c2 + 1] += 1;
+        }
+        
+        // Compute 2D prefix sums in-place to reconstruct the final matrix
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < n; j++) {
+                if (i > 0) mat[i][j] += mat[i - 1][j];
+                if (j > 0) mat[i][j] += mat[i][j - 1];
+                if (i > 0 && j > 0) mat[i][j] -= mat[i - 1][j - 1];
+            }
+        }
+        
+        return mat;
+    }
+};
+```
+
 
 ---
 # Merge Sort for Counting Pairs
@@ -689,6 +1021,52 @@ edge case : [1,1,1,1,1,1,1,1,1,0,1,1,1,1,1]
 
 
 one Note: Compare the middle element with the rightmost element, not the leftmost, to consistently determine which side contains the minimum in case of uniques elements. also applies for question which requries to find the minimum in roated sorted array with no duplicates.
+
+
+---
+#  Find Minimum in Rotated Sorted Array
+
+## Problem
+Given a sorted rotated array `nums` of unique elements of length `n`, return the minimum element of this array. The algorithm must run in `O(log n)` time.
+
+Input: nums = [3,4,5,1,2]
+Output: 1
+explaination: The original array was [1,2,3,4,5] rotated 3 times. The minimum element is 1.
+
+## Constraints
+- `1 <= n <= 5000`
+- All the integers of `nums` are unique.
+
+## Approach
+A rotated sorted array consists of two sorted subarrays where every element in the left subarray is strictly greater than every element in the right subarray, and the minimum element is the first element of the right subarray. Using binary search, we compare the middle element `nums[mid]` with the rightmost element `nums[right]` of the current search range. If `nums[mid] > nums[right]`, the pivot (minimum) must lie strictly to the right of `mid`, so we set `left = mid + 1`. Otherwise, `nums[mid] <= nums[right]` means `mid` is in the right sorted half and could be the minimum itself, so we narrow the search to `right = mid` until `left == right`.
+
+**Time:** O(log N) | **Space:** O(1)
+
+## Code
+```cpp
+class Solution {
+public:
+    int findMin(vector<int>& nums) {
+        int left = 0;
+        int right = nums.size() - 1;
+        
+        while (left < right) {
+            int mid = left + (right - left) / 2;
+            
+            // Minimum must be in the right half strictly after mid
+            if (nums[mid] > nums[right]) {
+                left = mid + 1;
+            } 
+            // Minimum is either at mid or in the left half
+            else {
+                right = mid;
+            }
+        }
+        
+        return nums[left];
+    }
+};
+```
 
 ---
 # General Binary Search Midpoint Rule
@@ -1623,6 +2001,57 @@ public:
 
         // We cannot remove the entire array
         return minLen == n ? -1 : minLen;
+    }
+};
+```
+
+---
+
+# Maximum Subarray Sum With Length Divisible by K
+## Problem
+Given an integer array `nums` and an integer `k`, return the maximum sum of a non-empty subarray of `nums` such that the length of the subarray is divisible by `k`.
+
+
+Input: nums = [-1,-2,-3,-4,-5], k = 4
+Output: -10
+explaination: The subarrays of length 4 are [-1,-2,-3,-4] with sum -10 and [-2,-3,-4,-5] with sum -14. The maximum sum is -10.
+
+## Constraints
+- `1 <= k <= nums.length <= 2 * 10^5`
+- `-10^9 <= nums[i] <= 10^9`
+
+## Approach
+A subarray from index `i` to `j - 1` (of length `j - i`) has a length divisible by `k` if and only if `(j - i) % k == 0`, which is equivalent to `j % k == i % k`. Its sum is given by `prefix[j] - prefix[i]`, where `prefix[m]` is the sum of the first `m` elements. To maximize `prefix[j] - prefix[i]` for a fixed `j`, we need to subtract the minimum `prefix[i]` seen so far among all indices `i < j` that share the same remainder modulo `k`. We can maintain an array `min_prefix` of size `k` (initialized to infinity, with `min_prefix[0] = 0` for the empty prefix) to track the minimum prefix sum for each remainder class in a single pass.
+
+**Time:** O(N) | **Space:** O(k)
+
+## Code
+```cpp
+class Solution {
+public:
+    long long maxSubarraySum(vector<int>& nums, int k) {
+        int n = nums.size();
+        // min_prefix[r] stores the minimum prefix sum at an index (1-based length) with remainder r mod k
+        vector<long long> min_prefix(k, LLONG_MAX);
+        min_prefix[0] = 0; // Base case: empty prefix has length 0 and sum 0
+        
+        long long current_prefix = 0;
+        long long max_sum = LLONG_MIN;
+        
+        for (int i = 0; i < n; i++) {
+            current_prefix += nums[i];
+            int rem = (i + 1) % k;
+            
+            // If we have seen a previous prefix with the same remainder, update max_sum
+            if (min_prefix[rem] != LLONG_MAX) {
+                max_sum = max(max_sum, current_prefix - min_prefix[rem]);
+            }
+            
+            // Record the minimum prefix sum for this remainder class
+            min_prefix[rem] = min(min_prefix[rem], current_prefix);
+        }
+        
+        return max_sum;
     }
 };
 ```
@@ -2656,10 +3085,6 @@ Use a two-pointer sliding window alongside a character frequency array of target
 
 ## Code
 ```cpp
-#include <string>
-#include <vector>
-#include <climits>
-
 class Solution {
 public:
     std::string minWindow(std::string s, std::string t) {
@@ -2827,6 +3252,218 @@ public:
         }
 
         return maxFreq;
+    }
+};
+```
+
+---
+#  Minimum Size Subarray Sum
+
+## Problem
+Given an array of positive integers `nums` and a positive integer `target`, return the minimal length of a subarray whose sum is greater than or equal to `target`. If there is no such subarray, return `0` instead.
+
+
+Input: target = 7, nums = [2,3,1,2,4,3]
+Output: 2
+explaination: The subarray [4,3] has the minimal length under the problem constraint (4 + 3 = 7 >= 7).
+
+## Constraints
+- `1 <= target <= 10^9`
+- `1 <= nums.length <= 10^5`
+- `1 <= nums[i] <= 10^4`
+
+## Approach
+Because all elements in `nums` are strictly positive, expanding a subarray strictly increases its sum, and shrinking it strictly decreases its sum. This monotonicity allows us to use a variable-size sliding window with two pointers (`left` and `right`). We expand `right` to add elements to `current_sum`, and whenever `current_sum >= target`, we greedily shrink the window from `left` while updating the minimum subarray length. Each element is added and removed at most once, guaranteeing linear time complexity.
+
+**Time:** O(N) | **Space:** O(1)
+
+## Code
+```cpp
+using namespace std;
+
+class Solution {
+public:
+    int minSubArrayLen(int target, vector<int>& nums) {
+        int n = nums.size();
+        int left = 0;
+        int current_sum = 0;
+        int min_len = INT_MAX;
+        
+        for (int right = 0; right < n; right++) {
+            current_sum += nums[right];
+            
+            // Greedily shrink the window from the left while the sum is valid
+            while (current_sum >= target) {
+                min_len = min(min_len, right - left + 1);
+                current_sum -= nums[left];
+                left++;
+            }
+        }
+        
+        return min_len == INT_MAX ? 0 : min_len;
+    }
+};
+```
+
+---
+#  Minimized Maximum of Products Distributed to Any Store
+
+
+## Problem
+Given an integer `n` representing the number of retail stores and an integer array `quantities` where `quantities[i]` is the number of products of the `i-th` type, distribute all products to the stores such that each store receives products of at most one type (possibly zero). Return the minimum possible value of `x`, where `x` is the maximum number of products given to any single store.
+
+
+Input: n = 6, quantities = [11,6]
+Output: 3
+explaination: The 11 products of type 0 are distributed to the first 4 stores as 2, 3, 3, 3, and the 6 products of type 1 are distributed to the remaining 2 stores as 3, 3. The maximum number of products given to any store is max(2, 3, 3, 3, 3, 3) = 3.
+
+## Constraints
+- `m == quantities.length`
+- `1 <= m <= n <= 10^5`
+- `1 <= quantities[i] <= 10^5`
+
+## Approach
+The problem exhibits a monotonic property on the answer `x`: if we can distribute all products such that no store gets more than `x` items, we can also do so for any capacity greater than `x`. For a fixed candidate maximum `x`, the minimum number of stores needed to distribute `q` items of a single product type is `ceil(q / x)`, which can be computed using integer arithmetic as `(q + x - 1) / x`. We binary search for `x` in the range `[1, max(quantities)]`. If the total stores required across all product types is `<= n`, `x` is feasible and we search the left half (`right = mid`); otherwise, we need a larger capacity (`left = mid + 1`).
+
+**Time:** O(M log(max(quantities))) | **Space:** O(1)
+
+## Code
+```cpp
+class Solution {
+public:
+    int minimizedMaximum(int n, vector<int>& quantities) {
+        int left = 1;
+        int right = *max_element(quantities.begin(), quantities.end());
+        
+        while (left < right) {
+            int mid = left + (right - left) / 2;
+            long long stores_needed = 0;
+            
+            // Calculate minimum stores required if each store gets at most `mid` items
+            for (int q : quantities) {
+                stores_needed += (q + mid - 1) / mid;
+            }
+            
+            // If feasible within `n` stores, try a smaller maximum capacity
+            if (stores_needed <= n) {
+                right = mid;
+            } else {
+                left = mid + 1;
+            }
+        }
+        
+        return left;
+    }
+};
+```
+
+---
+
+# Most Beautiful Item for Each Query
+## Problem
+Given a 2D integer array `items` where `items[i] = [price_i, beauty_i]` and an integer array `queries`, for each `queries[j]`, determine the maximum beauty of an item whose price is less than or equal to `queries[j]`. If no such item exists, the answer for that query is `0`.
+
+Input: items = [[1,2],[3,2],[2,4],[5,6],[3,5]], queries = [1,2,3,4,5,6]
+Output: [2,4,5,5,6,6]
+explaination: For query = 1, [1,2] is the only valid item (max beauty 2). For query = 2, valid items are [1,2] and [2,4] (max beauty 4). For queries 3 and 4, the max beauty among items with price <= 3 or 4 is 5 (from [3,5]). For queries 5 and 6, all items are valid, giving a max beauty of 6 (from [5,6]).
+
+## Constraints
+- `1 <= items.length, queries.length <= 10^5`
+- `items[i].length == 2`
+- `1 <= price_i, beauty_i, queries[j] <= 10^9`
+
+## Approach
+Sort the `items` array in ascending order of price. Then, iterate through the sorted items and update each `items[i][1]` in-place to store the prefix maximum beauty seen so far (`items[i][1] = max(items[i][1], items[i - 1][1])`). This transforms the beauty values into a monotonically non-decreasing sequence with respect to price. Finally, for each query `q`, use binary search (`upper_bound`) to find the rightmost item with `price <= q` in $O(\log N)$ time and retrieve its precomputed prefix maximum beauty.
+
+**Time:** O((N + Q) log N) | **Space:** O(1) (excluding the output array and sorting space)
+
+## Code
+```cpp
+class Solution {
+public:
+    vector<int> maximumBeauty(vector<vector<int>>& items, vector<int>& queries) {
+        // Sort items by price in ascending order
+        sort(items.begin(), items.end());
+        
+        int n = items.size();
+        // Precompute running maximum beauty for each prefix
+        for (int i = 1; i < n; i++) {
+            items[i][1] = max(items[i][1], items[i - 1][1]);
+        }
+        
+        int q_size = queries.size();
+        vector<int> ans(q_size, 0);
+        
+        for (int i = 0; i < q_size; i++) {
+            // Find the first item with price strictly greater than queries[i]
+            vector<int> target = {queries[i], INT_MAX};
+            auto it = upper_bound(items.begin(), items.end(), target);
+            
+            // If such an item is not the very first element, step back one position
+            if (it != items.begin()) {
+                ans[i] = (*prev(it))[1];
+            }
+        }
+        
+        return ans;
+    }
+};
+```
+
+---
+
+# Find K-th Smallest Pair Distance
+## Problem
+The distance of a pair of integers `a` and `b` is defined as the absolute difference between `a` and `b`. Given an integer array `nums` and an integer `k`, return the `k-th` smallest distance among all the pairs `nums[i]` and `nums[j]` where `0 <= i < j < nums.length`.
+
+
+Input: nums = [1,3,1], k = 1
+Output: 0
+explaination: Here are all the pairs: (1,3) -> 2, (1,1) -> 0, (3,1) -> 2. Then the 1st smallest distance pair is (1,1), and its distance is 0.
+
+## Constraints
+- `2 <= n <= 10^4`
+- `0 <= nums[i] <= 10^6`
+- `1 <= k <= n * (n - 1) / 2`
+
+## Approach
+First, sort `nums` in ascending order so that the minimum possible pair distance is `0` and the maximum is `nums.back() - nums.front()`. Since the number of pairs with distance less than or equal to a candidate `mid` increases monotonically with `mid`, we can binary search on the answer space `[0, max_dist]`. For each `mid`, we use a two-pointer sliding window (`left` and `right`) over the sorted array to count how many pairs satisfy `nums[right] - nums[left] <= mid` in $O(N)$ time. If the count is at least `k`, `mid` is large enough and we search the left half (`high = mid`); otherwise, we search the right half (`low = mid + 1`).
+
+**Time:** O(N log N + N log(max(nums) - min(nums))) | **Space:** O(1) (excluding sorting space)
+
+## Code
+```cpp
+class Solution {
+public:
+    int smallestDistancePair(vector<int>& nums, int k) {
+        sort(nums.begin(), nums.end());
+        int n = nums.size();
+        
+        int low = 0;
+        int high = nums[n - 1] - nums[0];
+        
+        while (low < high) {
+            int mid = low + (high - low) / 2;
+            
+            // Count pairs with distance <= mid using two pointers
+            int count = 0;
+            int left = 0;
+            for (int right = 0; right < n; right++) {
+                while (nums[right] - nums[left] > mid) {
+                    left++;
+                }
+                count += right - left;
+            }
+            
+            // Narrow the binary search range based on the pair count
+            if (count >= k) {
+                high = mid;
+            } else {
+                low = mid + 1;
+            }
+        }
+        
+        return low;
     }
 };
 ```
@@ -8394,6 +9031,216 @@ public:
 ```
 
 ---
+#  Palindromic Substrings
+## Problem
+Given a string `s`, return the total number of palindromic substrings within it. A substring is a contiguous sequence of characters inside the string, and substrings with different start or end indices are counted as distinct even if they consist of identical characters.
+
+
+## ExampleA
+Input: s = "aaa"
+Output: 6
+explaination: Six palindromic strings: "a", "a", "a", "aa", "aa", "aaa".
+
+## Constraints
+- `1 <= s.length <= 1000`
+- `s` consists of lowercase English letters.
+
+## Approach
+The cleanest practical approach for the given constraints (`n <= 1000`) is the **Expand Around Center** technique. Every palindrome mirrors around a center, which can be a single character (for odd-length palindromes) or the space between two adjacent characters (for even-length palindromes), yielding `2n - 1` possible centers. For each center, we expand two pointers outward (`left` moving left, `right` moving right) as long as the characters match and stay within bounds. Each valid expansion step forms a new palindrome and increments our count, avoiding DP table overhead entirely.
+
+**Time:** O(n^2) | **Space:** O(1)
+
+## Code
+```cpp
+#include <string>
+
+using namespace std;
+
+class Solution {
+public:
+    int countSubstrings(string s) {
+        int totalCount = 0;
+        int n = s.length();
+        
+        for (int i = 0; i < n; ++i) {
+            // Count odd-length palindromes centered at index i
+            totalCount += expandAroundCenter(s, i, i);
+            
+            // Count even-length palindromes centered between i and i + 1
+            totalCount += expandAroundCenter(s, i, i + 1);
+        }
+        
+        return totalCount;
+    }
+
+private:
+    int expandAroundCenter(const string& s, int left, int right) {
+        int count = 0;
+        // Expand outward while within bounds and characters match
+        while (left >= 0 && right < s.length() && s[left] == s[right]) {
+            count++;
+            left--;
+            right++;
+        }
+        return count;
+    }
+};
+```
+
+---
+
+# 556. Next Greater Element III
+
+## Problem
+Given a positive integer `n`, find the smallest integer which has the exact same digits existing in the integer `n` and is greater in value than `n`. If no such positive integer exists, or if the returned integer does not fit in a 32-bit signed integer (`INT_MAX`), return `-1`.
+
+Input: n = 12
+Output: 21
+explaination: Using the same digits (1 and 2), the next greater number after 12 is 21.
+
+## Constraints
+- `1 <= n <= 2^31 - 1`
+
+## Approach
+This problem is equivalent to finding the **Next Lexicographical Permutation** of the digits of `n`. Convert `n` to a string and scan from right to left to find the first digit that is smaller than the digit immediately to its right (the pivot). If no such digit exists, the digits are in descending order and no greater permutation is possible, so return `-1`. Otherwise, find the smallest digit to the right of the pivot that is strictly greater than the pivot, swap them, and reverse the suffix after the pivot index to minimize the increase. Finally, convert the string back to a `long long` and verify it fits within the 32-bit signed integer limit (`INT_MAX`).
+
+**Time:** O(D) | **Space:** O(D) *(where D <= 10 is the number of digits in `n`, which is effectively O(1))*
+
+## Code
+```cpp
+class Solution {
+public:
+    int nextGreaterElement(int n) {
+        string s = to_string(n);
+        
+        // Step 1-3: std::next_permutation rearranges the string into the next 
+        // lexicographically greater permutation in O(D) time, or returns false if none exists.
+        if (!next_permutation(s.begin(), s.end())) {
+            return -1;
+        }
+        
+        // Convert back to numeric value using 64-bit integer to safely check for 32-bit overflow
+        long long ans = stoll(s);
+        
+        // Return -1 if the result exceeds the 32-bit signed integer maximum
+        return (ans > INT_MAX) ? -1 : static_cast<int>(ans);
+    }
+};
+```
+
+---
+
+#  Find Maximum Number of Non Intersecting Substrings
+
+## Problem
+Given a string `word`, return the maximum number of non-intersecting substrings that are at least four characters long and start and end with the same letter.
+
+Input: word = "abcdeafdef"
+Output: 2
+explaination: The two non-intersecting valid substrings are "abcdea" and "fdef".
+
+## Constraints
+- `1 <= word.length <= 2 * 10^5`
+- `word` consists only of lowercase English letters.
+
+## Approach
+This is an **Interval Scheduling (Greedy)** problem where we want to select the maximum number of disjoint valid intervals. By standard greedy principles, always picking the valid substring that ends as early as possible leaves the maximum remaining characters for future substrings. As we iterate through the string, we record the first seen index of each character since the end of the last chosen substring in a fixed-size array of size 26. Whenever the current character `word[i]` has been seen at `firstSeen[c]` and the length `i - firstSeen[c] + 1 >= 4`, we greedily form a substring, increment our count, and reset all recorded positions to `-1` so subsequent substrings cannot intersect with the one just formed.
+
+**Time:** O(N) | **Space:** O(1) *(26-element array for lowercase English letters)*
+
+## Code
+```cpp
+#include <iostream>
+#include <string>
+#include <vector>
+#include <algorithm>
+
+using namespace std;
+
+class Solution {
+public:
+    int maxSubstrings(string word) {
+        int ans = 0;
+        // Stores the earliest index of each character in the current active segment
+        vector<int> firstSeen(26, -1);
+        
+        for (int i = 0; i < word.length(); ++i) {
+            int c = word[i] - 'a';
+            
+            // Record the first occurrence of the character in the current window
+            if (firstSeen[c] == -1) {
+                firstSeen[c] = i;
+            } 
+            // If a valid substring of length >= 4 can be formed, take it greedily
+            else if (i - firstSeen[c] + 1 >= 4) {
+                ++ans;
+                // Reset seen indices so future substrings do not overlap with this one
+                fill(firstSeen.begin(), firstSeen.end(), -1);
+            }
+        }
+        
+        return ans;
+    }
+};
+```
+
+---
+
+#  Can Make Palindrome from Substring
+
+## Problem
+Given a string `s` and an array of `queries` where `queries[i] = [left, right, k]`, determine for each query if the substring `s[left..right]` can be rearranged and have at most `k` characters replaced to form a palindrome. Return a boolean array of answers for all queries.
+
+
+Input: s = "abcda", queries = [[3,3,0],[1,2,0],[0,3,1],[0,3,2],[0,4,1]]
+Output: [true,false,false,true,true]
+explaination: For query [0,3,2], substring "abcd" has 4 characters with odd frequencies; replacing 2 characters (e.g., changing 'c' to 'a' and 'd' to 'b') allows rearranging into "abba".
+
+## Constraints
+- `1 <= s.length, queries.length <= 10^5`
+- `0 <= left <= right < s.length`
+- `0 <= k <= s.length`
+- `s` consists of lowercase English letters.
+
+## Approach
+Since characters in the substring can be freely rearranged, only the parity (odd or even count) of each character's frequency matters. A substring can be rearranged into a palindrome if at most one character appears an odd number of times, and each replacement can fix two odd-frequency characters by turning one into the other (thus needing `odd_count / 2` replacements). We can represent the frequency parity of the 26 lowercase letters using a 26-bit integer **Prefix XOR Bitmask**, where the $i$-th bit is `1` if the $i$-th letter has an odd count in the prefix. For each query `[left, right, k]`, we compute the substring's parity mask in $O(1)$ time via `prefix[right + 1] ^ prefix[left]`, count the set bits (`odd_count`), and check if `odd_count / 2 <= k`.
+
+**Time:** O(N + Q) | **Space:** O(N) *(where N is the length of `s` and Q is the number of queries, excluding the output array)*
+
+## Code
+```cpp
+class Solution {
+public:
+    vector<bool> canMakePaliQueries(string s, vector<vector<int>>& queries) {
+        int n = s.length();
+        // prefix[i] stores the 26-bit parity mask for s[0..i-1]
+        vector<int> prefix(n + 1, 0);
+        
+        for (int i = 0; i < n; ++i) {
+            int bit = 1 << (s[i] - 'a');
+            prefix[i + 1] = prefix[i] ^ bit;
+        }
+        
+        vector<bool> ans;
+        ans.reserve(queries.size());
+        
+        for (const auto& q : queries) {
+            int left = q[0], right = q[1], k = q[2];
+            
+            // XOR gives characters with odd frequencies in s[left..right]
+            int mask = prefix[right + 1] ^ prefix[left];
+            int odd_count = __builtin_popcount(mask);
+            
+            // Each replacement fixes 2 odd counts; 1 odd count can sit in the middle
+            ans.push_back((odd_count / 2) <= k);
+        }
+        
+        return ans;
+    }
+};
+```
+
+---
 
 # Rabin Karp / Rolling Hash
 
@@ -8830,6 +9677,278 @@ public:
 
 ---
 
+# Lexicographically Smallest Equivalent String
+
+## Problem
+Given two strings `s1` and `s2` of the same length, `s1[i]` and `s2[i]` are equivalent characters, where equivalence follows reflexivity, symmetry, and transitivity. Using this equivalence information, return the lexicographically smallest equivalent string of `baseStr`.
+
+## ExampleA
+Input: s1 = "parker", s2 = "morris", baseStr = "parser"
+Output: "makkek"
+explaination: Based on the equivalence groups [m,p], [a,o], [k,r,s], and [e,i], replacing each character in "parser" with the smallest character in its group yields "makkek".
+
+## Constraints
+- `1 <= s1.length, s2.length, baseStr.length <= 1000`
+- `s1.length == s2.length`
+- `s1`, `s2`, and `baseStr` consist of lowercase English letters.
+
+## Approach
+Character equivalence forms connected components, which can be efficiently managed using the **Disjoint Set Union (Union-Find)** data structure over the 26 lowercase English letters. For each pair `(s1[i], s2[i])`, we union their respective sets by always attaching the larger character's root to the smaller character's root. This guarantees that the representative (root) of any connected component is always its lexicographically smallest character. Finally, we transform `baseStr` by replacing each character with the root of its equivalence group using path compression.
+
+**Time:** O((N + M) * α(26)) ≈ O(N + M) | **Space:** O(1) *(where N is the length of `s1`, M is the length of `baseStr`, and we use a fixed 26-element array)*
+
+## Code
+```cpp
+class Solution {
+    int parent[26];
+
+    // Find the root of the component with path compression
+    int find(int x) {
+        if (parent[x] == x) return x;
+        return parent[x] = find(parent[x]);
+    }
+
+    // Union two components, always keeping the smaller character as the root
+    void unite(int x, int y) {
+        int rootX = find(x);
+        int rootY = find(y);
+        if (rootX != rootY) {
+            if (rootX < rootY) {
+                parent[rootY] = rootX;
+            } else {
+                parent[rootX] = rootY;
+            }
+        }
+    }
+
+public:
+    string smallestEquivalentString(string s1, string s2, string baseStr) {
+        // Initially, each character is its own representative
+        iota(begin(parent), end(parent), 0);
+
+        // Merge equivalence classes for corresponding characters in s1 and s2
+        for (int i = 0; i < s1.length(); ++i) {
+            unite(s1[i] - 'a', s2[i] - 'a');
+        }
+
+        // Replace each character in baseStr with its smallest equivalent representative
+        for (char& c : baseStr) {
+            c = 'a' + find(c - 'a');
+        }
+
+        return baseStr;
+    }
+};
+```
+
+---
+
+# 128. Longest Consecutive Sequence
+
+## Problem
+Given an unsorted array of integers `nums`, return the length of the longest consecutive elements sequence. You must write an algorithm that runs in `O(n)` time.
+
+## ExampleA
+Input: nums = [100,4,200,1,3,2]
+Output: 4
+explaination: The longest consecutive elements sequence is [1, 2, 3, 4]. Therefore its length is 4.
+
+## Constraints
+- `0 <= nums.length <= 10^5`
+- `-10^9 <= nums[i] <= 10^9`
+
+## Approach
+Insert all elements into an **Unordered Hash Set** to eliminate duplicates and enable $O(1)$ average-time lookups. Iterate through each unique number `num` in the set and check if `num - 1` exists in the set. If `num - 1` is absent, `num` must be the starting element of a new consecutive sequence; only then do we count upwards (`num + 1`, `num + 2`, ...) until the sequence breaks. Skipping numbers that have a predecessor ensures each element is visited at most twice across the entire execution, achieving strict $O(N)$ linear time.
+
+**Time:** O(N) | **Space:** O(N)
+
+## Code
+```cpp
+class Solution {
+public:
+    int longestConsecutive(vector<int>& nums) {
+        // Store unique elements for O(1) average lookup
+        unordered_set<int> numSet(nums.begin(), nums.end());
+        int longest = 0;
+
+        for (int num : numSet) {
+            // Only start counting if 'num' is the beginning of a sequence
+            if (numSet.find(num - 1) == numSet.end()) {
+                int currentNum = num;
+                int currentStreak = 1;
+
+                // Count consecutive numbers following 'num'
+                while (numSet.find(currentNum + 1) != numSet.end()) {
+                    currentNum++;
+                    currentStreak++;
+                }
+
+                longest = max(longest, currentStreak);
+            }
+        }
+
+        return longest;
+    }
+};
+```
+
+## DSU Approach
+We can treat each unique number as a node in a graph and use **Disjoint Set Union (Union-Find)** with a **Hash Map** to group consecutive numbers into connected components. First, map each unique number to a contiguous index `[0, U - 1]` in an `unordered_map` to avoid duplicate work and handle large/negative values cleanly. Then, iterate through each unique number `val`: if `val + 1` exists in the map, union their respective indices and update the component size. Using path compression and union by size ensures nearly $O(1)$ amortized time per operation, and the size of the largest connected component gives the answer.
+
+**Time:** O(N * α(N)) ≈ O(N) | **Space:** O(N)
+
+## Code
+```cpp
+class DSU {
+    vector<int> parent;
+    vector<int> sz;
+    int maxSz;
+
+public:
+    DSU(int n) : parent(n), sz(n, 1), maxSz(n > 0 ? 1 : 0) {
+        iota(parent.begin(), parent.end(), 0);
+    }
+
+    int find(int i) {
+        if (parent[i] == i) return i;
+        return parent[i] = find(parent[i]); // Path compression
+    }
+
+    void unite(int i, int j) {
+        int rootI = find(i);
+        int rootJ = find(j);
+        if (rootI != rootJ) {
+            // Union by size
+            if (sz[rootI] < sz[rootJ]) swap(rootI, rootJ);
+            parent[rootJ] = rootI;
+            sz[rootI] += sz[rootJ];
+            maxSz = max(maxSz, sz[rootI]);
+        }
+    }
+
+    int getMaxSize() const {
+        return maxSz;
+    }
+};
+
+class Solution {
+public:
+    int longestConsecutive(vector<int>& nums) {
+        if (nums.empty()) return 0;
+
+        // Map each unique number to a 0-based DSU node index
+        unordered_map<int, int> valToIndex;
+        int id = 0;
+        for (int num : nums) {
+            if (valToIndex.find(num) == valToIndex.end()) {
+                valToIndex[num] = id++;
+            }
+        }
+
+        DSU dsu(id);
+
+        // Union each unique number with (num + 1) if it exists
+        for (const auto& [num, idx] : valToIndex) {
+            // Check num < INT_MAX to prevent signed integer overflow
+            if (num < 2147483647 && valToIndex.find(num + 1) != valToIndex.end()) {
+                dsu.unite(idx, valToIndex[num + 1]);
+            }
+        }
+
+        return dsu.getMaxSize();
+    }
+};
+```
+
+---
+
+# Process Restricted Friend Requests
+
+## Problem
+Given `n` people, a 2D array `restrictions` where `[x, y]` means person `x` and person `y` cannot become friends directly or indirectly, and a 2D array `requests`, process each request `[u, v]` in sequential order. A friend request succeeds if merging the friend groups of `u` and `v` does not place any restricted pair in the same connected component; return a boolean array indicating whether each request is successful.
+
+## ExampleA
+Input: n = 3, restrictions = [[0,1]], requests = [[0,2],[2,1]]
+Output: [true,false]
+explaination: Request 0 merges 0 and 2 into group {0, 2}. Request 1 fails because merging 2 and 1 would form group {0, 1, 2}, violating the restriction between 0 and 1.
+
+## Constraints
+- `2 <= n <= 1000`
+- `0 <= restrictions.length <= 1000`
+- `1 <= requests.length <= 1000`
+
+## Approach
+Model the friend groups as connected components using **Disjoint Set Union (Union-Find)**. For each request `[u, v]`, find the component roots `rootU` and `rootV`. If they already share the same root, the request is trivially valid. Otherwise, before uniting them, iterate through all pairs `[x, y]` in `restrictions` and find their roots `rootX` and `rootY`; if `{rootX, rootY}` matches `{rootU, rootV}`, uniting `u` and `v` would place `x` and `y` in the same component, so the request must be rejected. If no restriction is violated, unite `rootU` and `rootV` and mark the request as `true`.
+
+**Time:** O(N + Q * R * α(N)) | **Space:** O(N) *(where N is the number of people, Q is `requests.length`, and R is `restrictions.length`, excluding the output array)*
+
+## Code
+```cpp
+class DSU {
+    vector<int> parent;
+    vector<int> sz;
+
+public:
+    DSU(int n) : parent(n), sz(n, 1) {
+        iota(parent.begin(), parent.end(), 0);
+    }
+
+    int find(int x) {
+        if (parent[x] == x) return x;
+        return parent[x] = find(parent[x]); // Path compression
+    }
+
+    void unite(int rootX, int rootY) {
+        if (rootX != rootY) {
+            if (sz[rootX] < sz[rootY]) swap(rootX, rootY); // Union by size
+            parent[rootY] = rootX;
+            sz[rootX] += sz[rootY];
+        }
+    }
+};
+
+class Solution {
+public:
+    vector<bool> friendRequests(int n, vector<vector<int>>& restrictions, vector<vector<int>>& requests) {
+        DSU dsu(n);
+        vector<bool> ans;
+        ans.reserve(requests.size());
+
+        for (const auto& req : requests) {
+            int rootU = dsu.find(req[0]);
+            int rootV = dsu.find(req[1]);
+
+            // Already in the same friend group
+            if (rootU == rootV) {
+                ans.push_back(true);
+                continue;
+            }
+
+            bool valid = true;
+            // Verify that merging rootU and rootV doesn't violate any restriction
+            for (const auto& res : restrictions) {
+                int rootX = dsu.find(res[0]);
+                int rootY = dsu.find(res[1]);
+
+                if ((rootX == rootU && rootY == rootV) || (rootX == rootV && rootY == rootU)) {
+                    valid = false;
+                    break;
+                }
+            }
+
+            if (valid) {
+                dsu.unite(rootU, rootV);
+            }
+            ans.push_back(valid);
+        }
+
+        return ans;
+    }
+};
+```
+
+---
+
 # Find All People With Secret
 
 ## Problem
@@ -9254,6 +10373,94 @@ public:
 
 ---
 
+#  Process Restricted Friend Requests
+
+## Problem
+Given `n` people, a 2D array `restrictions` where `[x, y]` means person `x` and person `y` cannot become friends directly or indirectly, and a 2D array `requests`, process each request `[u, v]` in sequential order. A friend request succeeds if merging the friend groups of `u` and `v` does not place any restricted pair in the same connected component; return a boolean array indicating whether each request is successful.
+
+## ExampleA
+Input: n = 3, restrictions = [[0,1]], requests = [[0,2],[2,1]]
+Output: [true,false]
+explaination: Request 0 merges 0 and 2 into group {0, 2}. Request 1 fails because merging 2 and 1 would form group {0, 1, 2}, violating the restriction between 0 and 1.
+
+## Constraints
+- `2 <= n <= 1000`
+- `0 <= restrictions.length <= 1000`
+- `1 <= requests.length <= 1000`
+- `restrictions[i].length == 2`
+- `requests[j].length == 2`
+
+## Approach
+Model the friend groups as connected components using **Disjoint Set Union (Union-Find)**. For each request `[u, v]`, find the component roots `rootU` and `rootV`. If they already share the same root, the request is trivially valid. Otherwise, before uniting them, iterate through all pairs `[x, y]` in `restrictions` and find their roots `rootX` and `rootY`; if `{rootX, rootY}` matches `{rootU, rootV}`, uniting `u` and `v` would place `x` and `y` in the same component, so the request must be rejected. If no restriction is violated, unite `rootU` and `rootV` and mark the request as `true`.
+
+**Time:** O(N + Q * R * α(N)) | **Space:** O(N) *(where N is the number of people, Q is `requests.length`, and R is `restrictions.length`, excluding the output array)*
+
+## Code
+```cpp
+class DSU {
+    vector<int> parent;
+    vector<int> sz;
+
+public:
+    DSU(int n) : parent(n), sz(n, 1) {
+        iota(parent.begin(), parent.end(), 0);
+    }
+
+    int find(int x) {
+        if (parent[x] == x) return x;
+        return parent[x] = find(parent[x]); // Path compression
+    }
+
+    void unite(int rootX, int rootY) {
+        if (rootX != rootY) {
+            if (sz[rootX] < sz[rootY]) swap(rootX, rootY); // Union by size
+            parent[rootY] = rootX;
+            sz[rootX] += sz[rootY];
+        }
+    }
+};
+
+class Solution {
+public:
+    vector<bool> friendRequests(int n, vector<vector<int>>& restrictions, vector<vector<int>>& requests) {
+        DSU dsu(n);
+        vector<bool> ans;
+        ans.reserve(requests.size());
+
+        for (const auto& req : requests) {
+            int rootU = dsu.find(req[0]);
+            int rootV = dsu.find(req[1]);
+
+            // Already in the same friend group
+            if (rootU == rootV) {
+                ans.push_back(true);
+                continue;
+            }
+
+            bool valid = true;
+            // Verify that merging rootU and rootV doesn't violate any restriction
+            for (const auto& res : restrictions) {
+                int rootX = dsu.find(res[0]);
+                int rootY = dsu.find(res[1]);
+
+                if ((rootX == rootU && rootY == rootV) || (rootX == rootV && rootY == rootU)) {
+                    valid = false;
+                    break;
+                }
+            }
+
+            if (valid) {
+                dsu.unite(rootU, rootV);
+            }
+            ans.push_back(valid);
+        }
+
+        return ans;
+    }
+};
+```
+
+---
 # 924. Minimize Malware Spread
 
 ## Problem
@@ -9356,6 +10563,1377 @@ public:
     }
 }; 
 ````
+
+---
+
+#  Bricks Falling When Hit
+
+## Problem
+Given an `m x n` grid of bricks where stable bricks must connect to the top row either directly or via adjacent stable bricks, find how many bricks fall after each hit in a sequence of erasures. Bricks that lose connection to the top immediately fall and disappear.
+
+## ExampleA
+Input: grid = [[1,0,0,0],[1,1,1,0]], hits = [[1,0]]
+Output: [2]
+explaination: Erasing the brick at (1,0) leaves bricks at (1,1) and (1,2) disconnected from the top row without any stable path, causing both to fall.
+
+## Constraints
+- m == grid.length
+- n == grid[i].length
+- 1 <= m, n <= 200
+
+## Approach
+Reversing the process turns destructive component splits into constructive additions via Disjoint Set Union (DSU). First, apply all hits to the grid and unite the remaining stable bricks with each other and a virtual roof node (index 0). Then, iterate through `hits` backwards, restoring the removed brick and uniting it with adjacent present bricks and the roof if on the top row. The number of dropped bricks for that hit equals the increase in the roof component's size minus one (excluding the hit brick itself).
+
+**Time:** O((m * n + k) * α(m * n)) | **Space:** O(m * n)
+
+## Code
+```cpp
+class DSU {
+public:
+    vector<int> parent;
+    vector<int> sz;
+
+    DSU(int n) {
+        parent.resize(n);
+        iota(parent.begin(), parent.end(), 0);
+        sz.assign(n, 1);
+    }
+
+    int find(int i) {
+        if (parent[i] == i)
+            return i;
+        return parent[i] = find(parent[i]);
+    }
+
+    void unite(int i, int j) {
+        int root_i = find(i);
+        int root_j = find(j);
+        if (root_i != root_j) {
+            // Keep root node 0 (virtual roof) as the set representative
+            if (root_j == 0) swap(root_i, root_j);
+            parent[root_j] = root_i;
+            sz[root_i] += sz[root_j];
+        }
+    }
+
+    int getRoofSize() {
+        return sz[find(0)];
+    }
+};
+
+class Solution {
+public:
+    vector<int> hitBricks(vector<vector<int>>& grid, vector<vector<int>>& hits) {
+        int m = grid.size();
+        int n = grid[0].size();
+        int k = hits.size();
+
+        // Mark bricks to be erased: 1 -> 2 (hit brick), 0 stays 0 (empty)
+        for (const auto& hit : hits) {
+            int r = hit[0], c = hit[1];
+            if (grid[r][c] == 1) {
+                grid[r][c] = 2;
+            }
+        }
+
+        DSU dsu(m * n + 1); // 0 is the virtual roof
+        auto getIndex = [&](int r, int c) { return r * n + c + 1; };
+
+        // Connect remaining intact bricks (value == 1)
+        for (int r = 0; r < m; ++r) {
+            for (int c = 0; c < n; ++c) {
+                if (grid[r][c] == 1) {
+                    int u = getIndex(r, c);
+                    if (r == 0) dsu.unite(0, u);
+                    if (r > 0 && grid[r - 1][c] == 1) dsu.unite(u, getIndex(r - 1, c));
+                    if (c > 0 && grid[r][c - 1] == 1) dsu.unite(u, getIndex(r, c - 1));
+                }
+            }
+        }
+
+        vector<int> result(k, 0);
+        const int dr[] = {-1, 1, 0, 0};
+        const int dc[] = {0, 0, -1, 1};
+
+        // Process erasures in reverse order
+        for (int i = k - 1; i >= 0; --i) {
+            int r = hits[i][0], c = hits[i][1];
+            if (grid[r][c] == 0) continue; // Hit an empty spot
+
+            int prevRoof = dsu.getRoofSize();
+            int u = getIndex(r, c);
+
+            // Connect restored brick to the top or active neighbors
+            if (r == 0) dsu.unite(0, u);
+            for (int d = 0; d < 4; ++d) {
+                int nr = r + dr[d], nc = c + dc[d];
+                if (nr >= 0 && nr < m && nc >= 0 && nc < n && grid[nr][nc] == 1) {
+                    dsu.unite(u, getIndex(nr, nc));
+                }
+            }
+
+            grid[r][c] = 1; // Mark brick as restored
+
+            // Count newly supported bricks if the restored brick attaches to roof
+            if (dsu.find(u) == dsu.find(0)) {
+                result[i] = max(0, dsu.getRoofSize() - prevRoof - 1);
+            }
+        }
+
+        return result;
+    }
+};
+```
+
+---
+
+# Minimum Weighted Subgraph With the Required Paths
+
+## Problem
+Given a directed, weighted graph with $n$ nodes and three distinct vertices $src1$, $src2$, and $dest$, find the minimum total weight of a subgraph containing directed paths from both $src1$ and $src2$ to $dest$. Return $-1$ if no such subgraph exists.
+
+## Example
+Input: n = 6, edges = [[0,2,2],[0,5,6],[1,0,3],[1,4,5],[2,1,1],[2,3,3],[2,3,4],[3,4,2],[4,5,1]], src1 = 0, src2 = 1, dest = 5
+![[Pasted image 20261106101006.png]]
+Output: 9
+explaination: The optimal subgraph uses edges (0->2), (1->2), (2->3), (3->4), and (4->5). The total weight is 2 + 1 + 3 + 2 + 1 = 9.
+
+## Constraints
+- $3 \le n \le 10^5$
+- $0 \le \text{edges.length} \le 10^5$
+- $0 \le src1, src2, dest \le n - 1$ ($src1$, $src2$, and $dest$ are pairwise distinct)
+
+## Approach
+Any valid subgraph merges the paths from $src1$ and $src2$ at some intermediate meeting node $x$ (which can be $src1$, $src2$, or $dest$), sharing the path from $x$ to $dest$. The total minimum weight is $\min_{0 \le x < n} (\text{dist}(src1, x) + \text{dist}(src2, x) + \text{dist}(x, dest))$. We run Dijkstra's algorithm three times: from $src1$ and $src2$ on the original graph, and from $dest$ on the reversed graph to compute all $\text{dist}(x, dest)$ simultaneously. Finally, iterate through all nodes $x$ to find the minimal sum of the three distances.
+![[Pasted image 20261106100935.png|436]]
+
+**Time:** O((V + E) \log V) | **Space:** O(V + E)
+
+## Code
+```cpp
+
+class Solution {
+private:
+    // Standard Dijkstra returning shortest paths from a source to all nodes
+    vector<long long> dijkstra(int n, int src, const vector<vector<pair<int, int>>>& adj) {
+        vector<long long> dist(n, -1);
+        priority_queue<pair<long long, int>, vector<pair<long long, int>>, greater<pair<long long, int>>> pq;
+        
+        dist[src] = 0;
+        pq.push({0, src});
+        
+        while (!pq.empty()) {
+            auto [d, u] = pq.top();
+            pq.pop();
+            
+            if (d > dist[u]) continue;
+            
+            for (const auto& [v, w] : adj[u]) {
+                if (dist[v] == -1 || d + w < dist[v]) {
+                    dist[v] = d + w;
+                    pq.push({dist[v], v});
+                }
+            }
+        }
+        return dist;
+    }
+
+public:
+    long long minimumWeight(int n, vector<vector<int>>& edges, int src1, int src2, int dest) {
+        vector<vector<pair<int, int>>> adj(n), revAdj(n);
+        
+        // Build forward and reverse graphs
+        for (const auto& edge : edges) {
+            int u = edge[0], v = edge[1], w = edge[2];
+            adj[u].push_back({v, w});
+            revAdj[v].push_back({u, w});
+        }
+        
+        // d1[x]: dist(src1 -> x), d2[x]: dist(src2 -> x), d3[x]: dist(x -> dest)
+        vector<long long> d1 = dijkstra(n, src1, adj);
+        vector<long long> d2 = dijkstra(n, src2, adj);
+        vector<long long> d3 = dijkstra(n, dest, revAdj);
+        
+        long long minTotalWeight = -1;
+        
+        // Find optimal meeting vertex x
+        for (int i = 0; i < n; ++i) {
+            if (d1[i] != -1 && d2[i] != -1 && d3[i] != -1) {
+                long long current = d1[i] + d2[i] + d3[i];
+                if (minTotalWeight == -1 || current < minTotalWeight) {
+                    minTotalWeight = current;
+                }
+            }
+        }
+        
+        return minTotalWeight;
+    }
+};
+```
+
+---
+
+# Minimum Cost to Make at Least One Valid Path in a Grid
+
+
+## Problem
+Given an `m x n` grid where each cell contains a direction sign (1: right, 2: left, 3: down, 4: up), find the minimum cost to create a valid path from `(0, 0)` to `(m - 1, n - 1)`. Moving in the direction of the sign costs 0, while modifying any cell's sign to point in a different direction costs 1.
+
+
+## ExampleA
+Input: grid = [[1,1,1,1],[2,2,2,2],[1,1,1,1],[2,2,2,2]]
+Output: 3
+![[Pasted image 20261106113028.png|243]]
+explaination: Follow (0, 0) to (0, 3) at cost 0, change direction to down (cost 1) to reach (1, 3), follow left to (1, 0) at cost 0, change direction to down (cost 1) to reach (2, 0), follow right to (2, 3) at cost 0, and change to down (cost 1) to reach (3, 3). Total cost is 3.
+
+## Constraints
+- m == grid.length
+- n == grid[i].length
+- 1 <= m, n <= 100
+- 1 <= grid[i][j] <= 4
+
+## Approach
+Model the grid as a directed graph where moving along the existing sign has an edge weight of 0 and moving to any other adjacent cell has an edge weight of 1. Because all edge weights are strictly 0 or 1, we solve the single-source shortest path using 0-1 BFS via a double-ended queue (`std::deque`). Transitions with weight 0 are pushed to the front of the deque to be processed immediately, while weight 1 transitions are pushed to the back. This preserves monotonic distance ordering and achieves optimal linear time without priority queue overhead.
+
+main advantage of dq based is time complexity it saves the log factor
+
+**Time:** O(m * n) | **Space:** O(m * n)
+
+## Code
+```cpp
+class Solution {
+public:
+    int minCost(vector<vector<int>>& grid) {
+        int m = grid.size();
+        int n = grid[0].size();
+
+        // Direction deltas mapped to sign values: 1: Right, 2: Left, 3: Down, 4: Up
+        const int dr[4] = {0, 0, 1, -1};
+        const int dc[4] = {1, -1, 0, 0};
+
+        vector<vector<int>> dist(m, vector<int>(n, 1e9));
+        deque<pair<int, int>> dq;
+
+        dist[0][0] = 0;
+        dq.push_back({0, 0});
+
+        while (!dq.empty()) {
+            auto [r, c] = dq.front();
+            dq.pop_front();
+
+            // Destination reached with guaranteed minimal cost
+            if (r == m - 1 && c == n - 1) {
+                return dist[r][c];
+            }
+
+            for (int i = 0; i < 4; ++i) {
+                int nr = r + dr[i];
+                int nc = c + dc[i];
+
+                if (nr >= 0 && nr < m && nc >= 0 && nc < n) {
+                    // Sign index i + 1 matches grid direction => cost 0, otherwise 1
+                    int weight = (grid[r][c] == i + 1) ? 0 : 1;
+
+                    if (dist[r][c] + weight < dist[nr][nc]) {
+                        dist[nr][nc] = dist[r][c] + weight;
+                        // 0-weight edges go to the front, 1-weight edges to the back
+                        if (weight == 0) {
+                            dq.push_front({nr, nc});
+                        } else {
+                            dq.push_back({nr, nc});
+                        }
+                    }
+                }
+            }
+        }
+
+        return dist[m - 1][n - 1];
+    }
+};
+```
+
+Or DIJKSTRA Time = $O(m* n * \log (m * n))$
+
+```cpp
+class Solution {
+public:
+    int minCost(vector<vector<int>>& v) {
+        int n = v.size();
+        int m = v[0].size();
+        
+        vector<vector<int>> dist(n, vector<int>(m, 1e9));
+        // min-heap storing {cost, {x, y}}
+        priority_queue<pair<int, pair<int, int>>, 
+                       vector<pair<int, pair<int, int>>>, 
+                       greater<pair<int, pair<int, int>>>> pq;
+        
+        dist[0][0] = 0;
+        pq.push({0, {0, 0}});
+        
+        int dx[] = {0, 0, 1, -1};
+        int dy[] = {1, -1, 0, 0};
+
+        while (!pq.empty()) {
+            auto [w, cell] = pq.top();
+            auto [x, y] = cell;
+            pq.pop();
+
+            if (w > dist[x][y]) continue;
+            if (x == n - 1 && y == m - 1) return w;
+
+            for (int i = 0; i < 4; i++) {
+                int nx = x + dx[i];
+                int ny = y + dy[i];
+
+                if (nx >= 0 && ny >= 0 && nx < n && ny < m) {
+                    int c = w + (v[x][y] - 1 == i ? 0 : 1);
+                    // Only push if a strictly cheaper path is found
+                    if (c < dist[nx][ny]) {
+                        dist[nx][ny] = c;
+                        pq.push({c, {nx, ny}});
+                    }
+                }
+            }
+        }
+        return dist[n - 1][m - 1];
+    }
+};
+```
+
+---
+
+# Minimum Height Trees
+
+
+## Problem
+Given an undirected tree of `n` nodes labeled `0` to `n - 1` and a list of `n - 1` edges, find all possible root nodes that minimize the tree's height. Return a list of all such root labels in any order.
+
+
+## ExampleA
+Input: n = 4, edges = [[1,0],[1,2],[1,3]]
+Output: [1]
+![[Pasted image 20261106174656.png]]
+explaination: Rooting the tree at node 1 yields a minimum height of 1, whereas rooting at any other node results in a height of 2.
+
+## Constraints
+- 1 <= n <= 2 * 10^4
+- edges.length == n - 1
+## Approach
+The problem is equivalent to finding the graph centroid(s); any tree has at most two centroids that minimize maximum distance to all nodes. Using a leaf-trimming strategy analogous to Kahn's algorithm, we iteratively remove all leaves (degree-1 nodes) layer by layer. Updating adjacent node degrees at each step exposes the next inner layer of leaves. The process stops when 1 or 2 nodes remain, which represent the optimal roots for Minimum Height Trees.
+
+**Time:** O(n) | **Space:** O(n)
+
+## Code
+```cpp
+class Solution {
+public:
+    vector<int> findMinHeightTrees(int n, vector<vector<int>>& edges) {
+        // Base case: A single node tree has root 0
+        if (n == 1) return {0};
+
+        vector<vector<int>> adj(n);
+        vector<int> degree(n, 0);
+
+        // Build adjacency list and compute degree of each node
+        for (const auto& edge : edges) {
+            adj[edge[0]].push_back(edge[1]);
+            adj[edge[1]].push_back(edge[0]);
+            degree[edge[0]]++;
+            degree[edge[1]]++;
+        }
+
+        // Initialize queue with all initial leaf nodes (degree == 1)
+        queue<int> leaves;
+        for (int i = 0; i < n; ++i) {
+            if (degree[i] == 1) {
+                leaves.push(i);
+            }
+        }
+
+        // Trim leaves layer-by-layer until at most 2 centroid nodes remain
+        int remainingNodes = n;
+        while (remainingNodes > 2) {
+            int leafCount = leaves.size();
+            remainingNodes -= leafCount;
+
+            for (int i = 0; i < leafCount; ++i) {
+                int leaf = leaves.front();
+                leaves.pop();
+
+                for (int neighbor : adj[leaf]) {
+                    if (--degree[neighbor] == 1) {
+                        leaves.push(neighbor);
+                    }
+                }
+            }
+        }
+
+        // The remaining nodes in the queue are the MHT roots
+        vector<int> result;
+        while (!leaves.empty()) {
+            result.push_back(leaves.front());
+            leaves.pop();
+        }
+
+        return result;
+    }
+};
+```
+
+---
+
+# Longest Increasing Path in a Matrix
+
+## Problem
+Given an `m x n` integers matrix, return the length of the longest increasing path. You can move in four directions (up, down, left, right) to strictly greater adjacent cells, with no wrapping or diagonal movement.
+
+## ExampleA
+Input: matrix = [[9,9,4],[6,6,8],[2,1,1]]
+Output: 4
+![[Pasted image 20261106175314.png]]
+explaination: The longest increasing path is [1, 2, 6, 9].
+
+## Constraints
+- 1 <= m, n <= 200
+- 0 <= matrix[i][j] <= 2^31 - 1
+
+## Approach
+Model the matrix as a Directed Acyclic Graph (DAG) where a directed edge exists from cell $u$ to cell $v$ if $u$ is adjacent to $v$ and `matrix[u] < matrix[v]`. Compute the in-degree of every cell, then enqueue all cells with an in-degree of 0 (local minima). Using Kahn's algorithm, process the graph level-by-level in BFS order, decrementing neighbor in-degrees and queueing newly freed cells. The total number of BFS levels traversed represents the length of the longest increasing path.
+
+**Time:** O(m * n) | **Space:** O(m * n)
+
+## Code
+```cpp
+class Solution {
+public:
+    int longestIncreasingPath(vector<vector<int>>& matrix) {
+        int m = matrix.size();
+        int n = matrix[0].size();
+
+        vector<vector<int>> indegree(m, vector<int>(n, 0));
+        int dirs[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+
+        // Step 1: Calculate in-degree for every cell.
+        // A directed edge u -> v exists if matrix[u] < matrix[v].
+        for (int r = 0; r < m; ++r) {
+            for (int c = 0; c < n; ++c) {
+                for (auto& d : dirs) {
+                    int nr = r + d[0];
+                    int nc = c + d[1];
+                    if (nr >= 0 && nr < m && nc >= 0 && nc < n && matrix[nr][nc] < matrix[r][c]) {
+                        indegree[r][c]++;
+                    }
+                }
+            }
+        }
+
+        // Step 2: Push all sources (in-degree == 0, i.e., local minima) into the queue.
+        queue<pair<int, int>> q;
+        for (int r = 0; r < m; ++r) {
+            for (int c = 0; c < n; ++c) {
+                if (indegree[r][c] == 0) {
+                    q.push({r, c});
+                }
+            }
+        }
+
+        int pathLength = 0;
+
+        // Step 3: Kahn's algorithm - traverse layer by layer.
+        while (!q.empty()) {
+            int levelSize = q.size();
+            pathLength++;
+
+            for (int i = 0; i < levelSize; ++i) {
+                auto [r, c] = q.front();
+                q.pop();
+
+                for (auto& d : dirs) {
+                    int nr = r + d[0];
+                    int nc = c + d[1];
+                    if (nr >= 0 && nr < m && nc >= 0 && nc < n && matrix[nr][nc] > matrix[r][c]) {
+                        // Reduce in-degree of the outgoing neighbor.
+                        if (--indegree[nr][nc] == 0) {
+                            q.push({nr, nc});
+                        }
+                    }
+                }
+            }
+        }
+
+        return pathLength;
+    }
+};
+```
+
+---
+
+## Network Recovery Pathways
+
+## Problem
+Given a Directed Acyclic Graph (DAG) of `n` nodes, weighted directed edges, and a boolean `online` array, find a valid path from node `0` to `n - 1` using only online nodes such that the total edge weight does not exceed `k`. Return the maximum possible path score (defined as the minimum edge weight along the path), or `-1` if no valid path exists.
+
+
+## ExampleA
+Input: edges = [[0,1,5],[1,3,10],[0,2,3],[2,3,4]], online = [true,true,true,true], k = 10
+Output: 3
+![[Pasted image 20261113130355.png|201]]
+explaination: Path 0 -> 1 -> 3 has total cost 5 + 10 = 15 > k (invalid). Path 0 -> 2 -> 3 has total cost 3 + 4 = 7 <= k (valid), with minimum edge cost min(3, 4) = 3.
+
+## Constraints
+- `2 <= n <= 5 * 10^4`
+- `0 <= k <= 5 * 10^13`
+- `online[0]` and `online[n - 1]` are `true`, and the graph is a DAG.
+
+## Approach
+The problem asks us to maximize the minimum edge weight on a valid path, which exhibits monotonicity and allows **Binary Search on Answer** over the sorted unique edge weights. For a candidate minimum edge weight `mid`, we need to check if there is a path from `0` to `n - 1` using only online nodes and edges with `cost >= mid` whose total cost is at most `k`. Because the graph is a DAG, we can precompute the topological order once using Kahn's algorithm and find the minimum-cost path for each binary search check in linear `O(V + E)` time via Dynamic Programming, avoiding the extra logarithmic factor of Dijkstra's algorithm.
+
+**Time:** O((V + E) log E) | **Space:** O(V + E)
+
+## Code
+```cpp
+class Solution {
+public:
+    int findMaxPathScore(vector<vector<int>>& edges, vector<bool>& online, long long k) {
+        int n = online.size();
+        vector<vector<pair<int, int>>> adj(n);
+        vector<int> indegree(n, 0);
+        vector<int> weights;
+
+        // Build adjacency list considering only online nodes
+        for (const auto& e : edges) {
+            int u = e[0], v = e[1], w = e[2];
+            if (online[u] && online[v]) {
+                adj[u].push_back({v, w});
+                indegree[v]++;
+                weights.push_back(w);
+            }
+        }
+
+        // Precompute topological ordering of the DAG using Kahn's algorithm
+        queue<int> q;
+        for (int i = 0; i < n; ++i) {
+            if (online[i] && indegree[i] == 0) {
+                q.push(i);
+            }
+        }
+
+        vector<int> topo;
+        topo.reserve(n);
+        while (!q.empty()) {
+            int u = q.front();
+            q.pop();
+            topo.push_back(u);
+            for (const auto& [v, w] : adj[u]) {
+                if (--indegree[v] == 0) {
+                    q.push(v);
+                }
+            }
+        }
+
+        // Sort and deduplicate edge weights for binary search
+        sort(weights.begin(), weights.end());
+        weights.erase(unique(weights.begin(), weights.end()), weights.end());
+
+        const long long INF = k + 1;
+        auto canReach = [&](int minWeight) -> bool {
+            vector<long long> dist(n, INF);
+            dist[0] = 0;
+            for (int u : topo) {
+                if (dist[u] == INF) continue;
+                for (const auto& [v, w] : adj[u]) {
+                    if (w >= minWeight && dist[u] + w < dist[v]) {
+                        dist[v] = dist[u] + w;
+                    }
+                }
+            }
+            return dist[n - 1] <= k;
+        };
+
+        // Binary search for the maximum valid minimum-edge weight
+        int low = 0, high = (int)weights.size() - 1;
+        int ans = -1;
+        while (low <= high) {
+            int mid = low + (high - low) / 2;
+            if (canReach(weights[mid])) {
+                ans = weights[mid];
+                low = mid + 1; // Try to find a larger bottleneck weight
+            } else {
+                high = mid - 1;
+            }
+        }
+
+        return ans;
+    }
+};
+```
+
+---
+
+![[Pasted image 20261111152631.png]]
+
+---
+# Tries
+
+# Implement Trie (Prefix Tree)
+
+## Problem
+Design and implement a **Trie** (pronounced as "try") or **prefix tree** data structure to efficiently store and retrieve keys in a dataset of strings consisting of lowercase English letters (`a-z`).
+
+Implement the `Trie` class:
+- `Trie()` Initializes the trie object.
+- `void insert(String word)` Inserts the string `word` into the trie.
+- `boolean search(String word)` Returns `true` if the string `word` is in the trie (i.e., was inserted before), and `false` otherwise.
+- `boolean startsWith(String prefix)` Returns `true` if there is a previously inserted string `word` that has the prefix `prefix`, and `false` otherwise.
+
+**Time:** O(L) per operation (where L is the length of the word/prefix) | **Space:** O(N * L) total (where N is the number of inserted words and L is the average word length; O(L) per `insert` and O(1) for `search` and `startsWith`)
+
+## Code
+```cpp
+class Trie {
+    struct Node {
+        Node* child[26];
+        int end;
+        Node() {
+            end = 0;
+            for (int i = 0; i < 26; i++) child[i] = nullptr;
+        }
+    };
+
+public:
+    Node* root;
+
+    Trie() {
+        root = new Node();
+    }
+
+    // Inserts a word into the trie: O(L) time, O(L) space
+    void insert(string s) {
+        Node* n = root;
+        for (int i = 0; i < s.length(); i++) {
+            int j = s[i] - 'a';
+            if (!n->child[j]) {
+                n->child[j] = new Node();
+            }
+            n = n->child[j];
+        }
+        n->end++; // Mark the last node as the end of a valid word
+    }
+
+    // Returns true if the exact word is in the trie: O(L) time, O(1) space
+    bool search(string s) {
+        Node* n = root;
+        for (int i = 0; i < s.length(); i++) {
+            int j = s[i] - 'a';
+            if (!n->child[j]) return false;
+            n = n->child[j];
+        }
+        return n->end > 0;
+    }
+
+    // Returns true if any word starts with the prefix: O(L) time, O(1) space
+    bool startsWith(string p) {
+        Node* n = root;
+        for (int i = 0; i < p.length(); i++) {
+            int j = p[i] - 'a';
+            if (!n->child[j]) return false;
+            n = n->child[j];
+        }
+        // Since nodes are only created during insert(), reaching this node 
+        // guarantees a word with prefix 'p' exists (no DFS required).
+        // if there is delete also then we need dfs here ⭐
+        return true;
+    }
+};
+```
+
+---
+
+#  Search Suggestions System
+
+## Problem
+You are given an array of strings `products` and a string `searchWord`. Design a system that suggests at most three product names from `products` after each character of `searchWord` is typed. Suggested products should have a common prefix with `searchWord`. If there are more than three products with a common prefix, return the three lexicographically minimums products.
+
+Return a list of lists of the suggested products after **each character of `searchWord` is typed.**
+
+**Time:** O(N * L + M) (where N is the number of products, L is the average product length, and M is the length of `searchWord`) | **Space:** O(N * L) (for the Trie nodes)
+
+## Code
+```cpp
+class Solution {
+    struct Node {
+        Node* child[26];
+        int end;
+        Node() {
+            end = 0;
+            for (int i = 0; i < 26; i++) child[i] = nullptr;
+        }
+    };
+
+    Node* root;
+
+    void insert(const string& s) {
+        Node* n = root;
+        for (int i = 0; i < s.length(); i++) {
+            int j = s[i] - 'a';
+            if (!n->child[j]) {
+                n->child[j] = new Node();
+            }
+            n = n->child[j];
+        }
+        n->end++; // Count occurrences in case of duplicate products
+    }
+
+    // Pre-order DFS traverses children 0 to 25, naturally yielding lexicographical order
+    void dfs(Node* node, string& path, vector<string>& res) {
+        if (!node || res.size() == 3) return;
+
+        // Add valid words at the current node (up to 3 total)
+        for (int k = 0; k < node->end && res.size() < 3; k++) {
+            res.push_back(path);
+        }
+
+        for (int i = 0; i < 26; i++) {
+            if (res.size() == 3) return;
+            if (node->child[i]) {
+                path.push_back('a' + i);
+                dfs(node->child[i], path, res);
+                path.pop_back();
+            }
+        }
+    }
+
+public:
+    vector<vector<string>> suggestedProducts(vector<string>& products, string searchWord) {
+        root = new Node();
+        for (const string& s : products) {
+            insert(s);
+        }
+
+        vector<vector<string>> ans;
+        Node* curr = root;
+        string prefix = "";
+
+        for (char c : searchWord) {
+            prefix += c;
+            if (curr) {
+                curr = curr->child[c - 'a'];
+            }
+
+            vector<string> suggestions;
+            if (curr) {
+                dfs(curr, prefix, suggestions);
+            }
+            ans.push_back(suggestions);
+        }
+
+        return ans;
+    }
+};
+```
+
+---
+
+# ⭐Maximum Subarray XOR
+
+## Problem
+Given an array of integers, find the maximum XOR value of any contiguous subarray. Return the maximum possible XOR sum among all valid subarrays.
+
+## ExampleA
+Input: arr = [8, 1, 2, 12, 7, 6]
+Output: 15
+explaination: The subarray [1, 2, 12] produces the maximum XOR value: 1 ^ 2 ^ 12 = 15.
+
+## Constraints
+- 1 <= arr.length <= 10^5
+- 0 <= arr[i] <= 10^9
+
+## Approach
+The XOR of a subarray `arr[L...R]` can be expressed as `prefixXOR[R] ^ prefixXOR[L-1]`, where `prefixXOR[i]` is the XOR sum of elements from index `0` to `i`. This reduces the problem to finding two prefix XOR values in our seen set that yield the maximum XOR result. By inserting the 31-bit binary representations of prefix XORs (from most significant bit to least) into a bitwise Trie, we can greedily traverse the opposite bit path for each new prefix XOR `curr_xor` in O(31) time to maximize the result.
+
+**Time:** O(N) | **Space:** O(N)
+*(Specifically O(N * B) where B = 31 is the number of bits needed to represent the maximum element)*
+
+## Code
+```cpp
+// Bitwise Trie Node
+struct TrieNode {
+    TrieNode* child[2];
+    TrieNode() {
+        child[0] = nullptr;
+        child[1] = nullptr;
+    }
+};
+
+class Solution {
+private:
+    // Insert a 31-bit integer into the Trie from MSB to LSB
+    void insert(TrieNode* root, int num) {
+        TrieNode* curr = root;
+        for (int i = 30; i >= 0; i--) {
+            int bit = (num >> i) & 1;
+            if (!curr->child[bit]) {
+                curr->child[bit] = new TrieNode();
+            }
+            curr = curr->child[bit];
+        }
+    }
+
+    // Find the maximum XOR achievable with 'num' using existing numbers in the Trie
+    int queryMaxXOR(TrieNode* root, int num) {
+        TrieNode* curr = root;
+        int max_xor = 0;
+        for (int i = 30; i >= 0; i--) {
+            int bit = (num >> i) & 1;
+            int desired_bit = 1 - bit; // Greedily look for the opposite bit
+            
+            if (curr->child[desired_bit]) {
+                max_xor |= (1 << i);
+                curr = curr->child[desired_bit];
+            } else {
+                curr = curr->child[bit];
+            }
+        }
+        return max_xor;
+    }
+
+public:
+    int maxSubarrayXOR(vector<int>& arr) {
+        TrieNode* root = new TrieNode();
+        
+        // Insert 0 to handle subarrays starting from index 0
+        insert(root, 0);
+        
+        int max_xor = 0;
+        int prefix_xor = 0;
+        
+        for (int x : arr) {
+            prefix_xor ^= x;
+            // Maximize XOR with any previous prefix_xor
+            max_xor = max(max_xor, queryMaxXOR(root, prefix_xor));
+            // Insert current prefix_xor into the Trie for future queries
+            insert(root, prefix_xor);
+        }
+        
+        return max_xor;
+    }
+};
+
+```
+
+---
+
+#  Word Break II , can be solved without trie
+
+## Problem
+Given a string `s` and a dictionary of strings `wordDict`, add spaces in `s` to construct a sentence where each word is a valid dictionary word. Return all such possible sentences in any order, allowing words from the dictionary to be reused multiple times.
+
+```
+Input: s = "catsanddog", wordDict = ["cat","cats","and","sand","dog"]
+Output: ["cats and dog","cat sand dog"]
+explaination: Both "cats and dog" and "cat sand dog" can be formed by segmenting the input string into valid words present in the dictionary.
+```
+
+## Constraints
+- `1 <= s.length <= 20`
+- `1 <= wordDict.length <= 1000`
+- `1 <= wordDict[i].length <= 10`
+
+## Approach
+We use **Backtracking** combined with a **Set** for fast dictionary lookups to explore all valid word segmentations starting from index `0`. At each step, we incrementally build a prefix substring and check if it exists in our set. If a valid word is found, we push it to our current path and recursively solve for the remaining suffix of the string. Upon reaching the end of the string (`i == n`), we join the words in our current path with spaces and record the sentence, then backtrack by popping the last word to explore other combinations. Because `s.length <= 20` is very small, backtracking directly prunes invalid prefixes early and generates all valid sentences efficiently.
+
+**Time:** O(N * 2^N + W * log W) | **Space:** O(N * 2^N + W) *(where N is the length of `s` and W is the total characters in `wordDict`)*
+
+## Code
+```cpp
+class Solution {
+public:
+    int n;
+    set<string> st;
+    vector<string> ans;
+
+    // Helper function to join words in the current path with spaces
+    string giveStr(vector<string>& p) {
+        string r = "";
+        for (auto i : p) {
+            r += i;
+            r += ' ';
+        }
+        r.pop_back(); // Remove the trailing space
+        return r;
+    }
+
+    // Backtracking function to find all valid word segmentations
+    void rec(int i, string s, vector<string>& path) {
+        // Base case: reached the end of the string, valid sentence formed
+        if (i == n) {
+            string r = giveStr(path);
+            ans.push_back(r);
+            return;
+        }
+        
+        string t = "";
+        // Try every possible substring starting from index i
+        for (int j = i; j < n; j++) {
+            t += s[j];
+            // If current substring is in dictionary, recurse for the remaining string
+            if (st.find(t) != st.end()) {
+                path.push_back(t);      // Choose
+                rec(j + 1, s, path);    // Explore
+                path.pop_back();        // Unchoose (Backtrack)
+            }
+        }
+    }
+
+    vector<string> wordBreak(string s, vector<string>& wordDict) {
+        n = s.length();
+        // Insert all dictionary words into a set for fast lookup
+        for (auto i : wordDict) {
+            st.insert(i);
+        }
+        vector<string> path;
+        rec(0, s, path);
+        return ans;
+    }
+};
+```
+
+## Approach
+We first insert all dictionary words into a Trie to allow fast character-by-character prefix matching in $O(1)$ per step instead of repeated substring hashing. Then, we use top-down DFS with memoization (`memo[start]` stores all valid sentences formed by the suffix `s[start...]`). From index `start`, we traverse the Trie matching characters `s[end]`. Whenever a Trie node marks the end of a valid word, we recursively obtain all valid sentences for `s[end + 1...]` and prepend the current word `s[start...end]` to each. If the Trie path breaks, we stop early, avoiding invalid substring checks.
+
+**Time:** O(W * L + N * 2^N) | **Space:** O(W * L + N * 2^N)  *(where N is length of `s`, W is number of words in `wordDict`, and L is max word length)*
+
+## Code
+```cpp
+class Solution {
+    struct TrieNode {
+        TrieNode* next[26] = {nullptr};
+        bool isEnd = false;
+    };
+
+    TrieNode* root = new TrieNode();
+    unordered_map<int, vector<string>> memo;
+
+    void insert(const string& word) {
+        TrieNode* node = root;
+        for (char c : word) {
+            int idx = c - 'a';
+            if (!node->next[idx]) {
+                node->next[idx] = new TrieNode();
+            }
+            node = node->next[idx];
+        }
+        node->isEnd = true;
+    }
+
+    vector<string> dfs(const string& s, int start) {
+        // Return cached sentences if this starting index was already solved
+        if (memo.count(start)) return memo[start];
+        
+        vector<string> res;
+        int n = s.size();
+        if (start == n) {
+            res.push_back(""); // Base case: reached the end of the string
+            return res;
+        }
+
+        TrieNode* node = root;
+        for (int end = start; end < n; ++end) {
+            int idx = s[end] - 'a';
+            // If current prefix does not exist in Trie, prune search early
+            if (!node->next[idx]) break;
+            node = node->next[idx];
+
+            // Found a valid dictionary word s[start...end]
+            if (node->isEnd) {
+                string word = s.substr(start, end - start + 1);
+                vector<string> subList = dfs(s, end + 1);
+                for (const string& sub : subList) {
+                    res.push_back(word + (sub.empty() ? "" : " " + sub));
+                }
+            }
+        }
+
+        return memo[start] = res;
+    }
+
+public:
+    vector<string> wordBreak(string s, vector<string>& wordDict) {
+        for (const string& word : wordDict) {
+            insert(word);
+        }
+        return dfs(s, 0);
+    }
+};
+```
+
+---
+
+# Palindrome Pairs
+## Problem
+Given a 0-indexed array of unique strings `words`, find all pairs of distinct indices `(i, j)` such that the concatenation `words[i] + words[j]` forms a palindrome. Return a list of all such index pairs.
+
+
+Input: words = ["abcd","dcba","lls","s","sssll"]
+Output: [[0,1],[1,0],[3,2],[2,4]]
+explaination: The palindromes are ["abcddcba","dcbaabcd","slls","llssssll"]
+
+## Constraints
+- `1 <= words.length <= 5000`
+- `0 <= words[i].length <= 300`
+- `words[i]` consists of lowercase English letters.
+- All strings in `words` are unique.
+
+## Approach
+We insert the reverse of every word into a Trie. While inserting `words[i]` in reverse, at each node we record its index `i` if the remaining prefix of `words[i]` is already a palindrome. Then, for each word `words[i]`, we traverse the Trie from its start character-by-character:
+1. **Case 1 (`len(words[i]) >= len(words[j])`):** If we encounter a Trie node that marks the end of some reversed word `words[j]` and the remaining suffix of `words[i]` is a palindrome, `(i, j)` is a valid pair.
+2. **Case 2 (`len(words[i]) < len(words[j])`):** Once `words[i]` is completely matched in the Trie, any reversed word `words[j]` passing through the current node whose remaining unmatched prefix is a palindrome (pre-stored in the node's `palindrome_ids` list) forms a valid pair `(i, j)`.
+
+**Time:** O(N * K^2) | **Space:** O(N * K)  *(where N is the number of words and K is the maximum word length)*
+
+## Code
+```cpp
+class Solution {
+    struct TrieNode {
+        TrieNode* next[26] = {nullptr};
+        int index = -1;
+        vector<int> palindrome_ids; // Stores indices of words whose remaining prefix is a palindrome
+    };
+
+    TrieNode* root = new TrieNode();
+
+    bool isPalindrome(const string& s, int left, int right) {
+        while (left < right) {
+            if (s[left++] != s[right--]) return false;
+        }
+        return true;
+    }
+
+    void insert(const string& word, int index) {
+        TrieNode* node = root;
+        for (int i = (int)word.size() - 1; i >= 0; --i) {
+            // If prefix word[0...i] is a palindrome, record index at current node
+            if (isPalindrome(word, 0, i)) {
+                node->palindrome_ids.push_back(index);
+            }
+            int c = word[i] - 'a';
+            if (!node->next[c]) {
+                node->next[c] = new TrieNode();
+            }
+            node = node->next[c];
+        }
+        node->index = index;
+        // Empty prefix is always a palindrome
+        node->palindrome_ids.push_back(index);
+    }
+
+public:
+    vector<vector<int>> palindromePairs(vector<string>& words) {
+        int n = words.size();
+        for (int i = 0; i < n; ++i) {
+            insert(words[i], i);
+        }
+
+        vector<vector<int>> result;
+
+        for (int i = 0; i < n; ++i) {
+            TrieNode* node = root;
+            const string& w = words[i];
+            
+            for (int j = 0; j < (int)w.size(); ++j) {
+                // Case 1: Current word w is longer than the matched reversed word in Trie,
+                // and the remaining suffix of w (w[j...end]) is a palindrome.
+                if (node->index != -1 && node->index != i && isPalindrome(w, j, (int)w.size() - 1)) {
+                    result.push_back({i, node->index});
+                }
+                node = node->next[w[j] - 'a'];
+                if (!node) break;
+            }
+            
+            if (!node) continue;
+
+            // Case 2: Current word w is completely matched. Any word in palindrome_ids
+            // has a palindrome remaining part (includes exact reverse match of equal length).
+            for (int j : node->palindrome_ids) {
+                if (i != j) {
+                    result.push_back({i, j});
+                }
+            }
+        }
+
+        return result;
+    }
+};
+```
+
+----
+
+#  Maximum XOR With an Element From Array
+
+## Problem
+Given an array `nums` and queries `[x, m]`, find the maximum XOR of `x` with any element in `nums` that is less than or equal to `m`.
+
+Return `-1` if no eligible element exists for a query.
+
+## ExampleA
+Input:
+```cpp
+nums = [0,1,2,3,4]
+queries = [[3,1],[1,3],[5,6]]
+```
+
+Output:
+```cpp
+[3,3,7]
+```
+
+explaination:
+
+- Query `[3,1]`: Eligible elements are `[0,1]`. Maximum XOR = `3 ^ 0 = 3`.
+- Query `[1,3]`: Eligible elements are `[0,1,2,3]`. Maximum XOR = `1 ^ 2 = 3`.
+- Query `[5,6]`: Eligible elements are `[0,1,2,3,4]`. Maximum XOR = `5 ^ 2 = 7`.
+
+## Constraints
+- `1 <= nums.length, queries.length <= 10^5`
+- `0 <= nums[i], x, m <= 10^9`
+
+## Approach
+Sort `nums` and process queries in increasing order of their limit `m` using offline query processing.
+Maintain a Binary Trie containing only elements satisfying `nums[i] <= m`. Insert newly eligible elements incrementally as the query limit increases.
+For each query, greedily traverse the Trie from the most significant bit (30) to the least significant bit, preferring the opposite bit to maximize XOR.
+Store each answer at its original query index. If the Trie is empty, return `-1`.
+
+**Time:** O(N log N + Q log Q + 31(N + Q)) | **Space:** O(31N + Q)
+
+## Code
+```cpp
+#include <bits/stdc++.h>
+using namespace std;
+
+class Solution {
+    struct Node {
+        int child[2] = {-1, -1};
+    };
+
+    struct Trie {
+        vector<Node> nodes;
+
+        Trie() {
+            nodes.emplace_back();
+        }
+
+        void insert(int x) {
+            int node = 0;
+
+            for (int i = 30; i >= 0; i--) {
+                int bit = (x >> i) & 1;
+
+                if (nodes[node].child[bit] == -1) {
+                    nodes[node].child[bit] = nodes.size();
+                    nodes.emplace_back();
+                }
+
+                node = nodes[node].child[bit];
+            }
+        }
+
+        int getMaxXor(int x) {
+            int node = 0;
+            int ans = 0;
+
+            for (int i = 30; i >= 0; i--) {
+                int bit = (x >> i) & 1;
+                int opposite = bit ^ 1;
+
+                if (nodes[node].child[opposite] != -1) {
+                    ans |= (1 << i);
+                    node = nodes[node].child[opposite];
+                } else {
+                    node = nodes[node].child[bit];
+                }
+            }
+
+            return ans;
+        }
+    };
+
+public:
+    vector<int> maximizeXor(vector<int>& nums,
+                            vector<vector<int>>& queries) {
+        sort(nums.begin(), nums.end());
+
+        int n = nums.size();
+        int q = queries.size();
+
+        // {x, m, original index}
+        vector<tuple<int, int, int>> offline;
+
+        for (int i = 0; i < q; i++) {
+            offline.emplace_back(
+                queries[i][0], queries[i][1], i
+            );
+        }
+
+        sort(offline.begin(), offline.end(),
+             [](const auto& a, const auto& b) {
+                 return get<1>(a) < get<1>(b);
+             });
+
+        Trie trie;
+        vector<int> ans(q, -1);
+
+        int j = 0;
+
+        for (auto [x, m, idx] : offline) {
+            // Insert all elements satisfying nums[j] <= m
+            while (j < n && nums[j] <= m) {
+                trie.insert(nums[j]);
+                j++;
+            }
+
+            // Query only when at least one element is inserted
+            if (j > 0) {
+                ans[idx] = trie.getMaxXor(x);
+            }
+        }
+
+        return ans;
+    }
+};
+```
+
+---
+
+#  Subarrays with XOR at Least K
+
+## Problem
+Given an array `nums` and an integer `k`, count the number of contiguous subarrays whose bitwise XOR is greater than or equal to `k`.
+
+Return the total count of such subarrays.
+
+## ExampleA
+Input:
+```cpp
+nums = [3,1,2,3], k = 2
+```
+
+Output:
+```cpp
+6
+```
+
+explaination:
+
+The valid subarrays are `[3]`, `[3,1]`, `[3,1,2,3]`, `[1,2]`, `[2]`, and `[3]`. All have XOR >= 2.
+
+## Constraints
+- `1 <= nums.length <= 10^5`
+- `0 <= nums[i] <= 10^9`
+- `0 <= k <= 10^9`
+
+## Approach
+Use **Prefix XOR + Binary Trie** to count valid subarrays efficiently.
+The XOR of subarray `[l, r]` is `prefixXor[r] ^ prefixXor[l-1]`.
+Insert prefix XORs into a Binary Trie and query how many previously inserted values produce XOR >= `k`.
+Calculate this as `total inserted - count of XOR values < k`, using bitwise Trie traversal from bit 30 to bit 0.
+Insert the current prefix XOR after querying to ensure only previous prefixes are considered.
+
+**Time:** O(31N) = O(N) | **Space:** O(31N) = O(N)
+
+## Code
+```cpp
+#include <bits/stdc++.h>
+using namespace std;
+
+class Solution {
+    struct Node {
+        int child[2] = {-1, -1};
+        long long cnt = 0;
+    };
+
+    struct Trie {
+        vector<Node> nodes;
+
+        Trie() {
+            nodes.emplace_back();
+        }
+
+        void insert(int x) {
+            int node = 0;
+            nodes[node].cnt++;
+
+            for (int i = 30; i >= 0; i--) {
+                int bit = (x >> i) & 1;
+
+                if (nodes[node].child[bit] == -1) {
+                    nodes[node].child[bit] = nodes.size();
+                    nodes.emplace_back();
+                }
+
+                node = nodes[node].child[bit];
+                nodes[node].cnt++;
+            }
+        }
+
+        // Count inserted numbers whose XOR with x is < k.
+        long long countLess(int x, int k) {
+            int node = 0;
+            long long ans = 0;
+
+            for (int i = 30; i >= 0; i--) {
+                if (node == -1) break;
+
+                int xb = (x >> i) & 1;
+                int kb = (k >> i) & 1;
+
+                if (kb == 1) {
+                    // XOR bit 0 makes the result smaller.
+                    int same = nodes[node].child[xb];
+
+                    if (same != -1)
+                        ans += nodes[same].cnt;
+
+                    // Continue with XOR bit 1.
+                    node = nodes[node].child[xb ^ 1];
+                } else {
+                    // Continue with XOR bit 0.
+                    node = nodes[node].child[xb];
+                }
+            }
+
+            return ans;
+        }
+
+        // Count inserted numbers whose XOR with x is >= k.
+        long long countAtLeast(int x, int k) {
+            return nodes[0].cnt - countLess(x, k);
+        }
+    };
+
+public:
+    long long countXorSubarrays(vector<int>& nums, int k) {
+        Trie trie;
+
+        // Empty prefix handles subarrays starting at index 0.
+        trie.insert(0);
+
+        int prefixXor = 0;
+        long long ans = 0;
+
+        for (int x : nums) {
+            prefixXor ^= x;
+
+            // Count previous prefixes producing XOR >= k.
+            ans += trie.countAtLeast(prefixXor, k);
+
+            // Insert current prefix for future subarrays.
+            trie.insert(prefixXor);
+        }
+
+        return ans;
+    }
+};
+```
 
 ---
 
